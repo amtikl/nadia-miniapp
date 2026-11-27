@@ -58,8 +58,6 @@ const PURPOSE_QUICK = [
   { label: 'Urusan Rasmi', icon: '💼' },
 ];
 
-const PAX_QUICK = [1, 2, 4, 8, 10];
-
 const STATUS_CLASS: Record<string, string> = {
   pending: 'badge warn',
   approved: 'badge ok',
@@ -739,21 +737,6 @@ export default function App() {
                   >
                     +
                   </button>
-                </div>
-                <div className="chips center-chips">
-                  {PAX_QUICK.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`chip ${form.pax === n ? 'selected' : ''}`}
-                      onClick={() => {
-                        haptic('light');
-                        setField('pax', n);
-                      }}
-                    >
-                      {n} pax
-                    </button>
-                  ))}
                 </div>
 
                 {form.pax > selectedVehMeta.cap && (
