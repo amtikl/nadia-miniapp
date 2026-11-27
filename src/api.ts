@@ -1,6 +1,10 @@
-import { getInitData } from './telegram';
+import { getInitData, isInTelegram } from './telegram';
+import { callMockApi } from './mockData';
 
-const GAS_URL = (import.meta.env.VITE_GAS_URL || '').trim();
+const DEFAULT_GAS_URL =
+  'https://script.google.com/macros/s/AKfycbzPmQqS3ouYQF8N_iwqeq00bOnJEzpiQKWr_Mqv4ef30bXOhvJ3VryRorOnAbJkvAs/exec';
+
+const GAS_URL = (import.meta.env.VITE_GAS_URL || DEFAULT_GAS_URL).trim();
 
 export interface Booking {
   bid: string;
@@ -52,13 +56,15 @@ export function friendlyError(error: unknown): string {
 export async function callApi<T>(
   action: string,
   payload: Record<string, unknown> = {},
+  mockProfileKey = 'amir',
 ): Promise<T> {
+  if (!isInTelegram()) {
+    return callMockApi<T>(action, payload, mockProfileKey);
+  }
+
   const initData = getInitData();
   if (!initData) {
     throw new Error('Buka Mini App ini terus dari Telegram ya.');
-  }
-  if (!GAS_URL) {
-    throw new Error('VITE_GAS_URL belum diset dalam .env.');
   }
 
   const res = await fetch(GAS_URL, {
@@ -70,7 +76,7 @@ export async function callApi<T>(
 
   let json: Record<string, unknown>;
   try {
-    json = await res.json() as Record<string, unknown>;
+    json = (await res.json()) as Record<string, unknown>;
   } catch {
     throw new Error(`Respons server bukan JSON (status ${res.status}).`);
   }
@@ -80,4 +86,42 @@ export async function callApi<T>(
     throw new Error(MESSAGES[code] || MESSAGES.server_error);
   }
   return json as unknown as T;
+}
+
+// ---- Pembantu format tarikh & masa Bahasa Melayu (selaras dengan Calendar.gs) ----
+export const MALAY_MONTHS = [
+  '', 'Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun',
+  'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember',
+];
+export const WDAYS_SHORT = ['Is', 'Se', 'Ra', 'Kh', 'Ju', 'Sa', 'Ah'];
+export const HARI_LONG = ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad'];
+
+export function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function formatDateHuman(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+  const [y, m, d] = iso.split('-');
+  return `${d}-${m}-${y}`;
+}
+
+export function dateHumanLong(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dayName = HARI_LONG[(dt.getDay() + 6) % 7];
+  return `${dayName}, ${formatDateHuman(iso)}`;
+}
+
+export function slotLabel(hhmm: string): string {
+  if (!hhmm) return '—';
+  const parts = hhmm.split(':');
+  const h = parseInt(parts[0], 10);
+  const m = parts[1] || '00';
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h < 12 ? 'pagi' : h === 12 ? 'tengah hari' : h < 19 ? 'petang' : 'malam';
+  const h12 = h >= 1 && h <= 12 ? h : h > 12 ? h - 12 : 12;
+  return `${h12}:${m} ${suffix}`;
 }
