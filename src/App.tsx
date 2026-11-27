@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   callApi,
   dateHumanLong,
@@ -124,6 +124,7 @@ export default function App() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedBid, setSubmittedBid] = useState('');
+  const purposeCardRef = useRef<HTMLDivElement | null>(null);
 
   const mockBookedMap = useMemo(() => getMockBookedDates(), []);
 
@@ -293,6 +294,7 @@ export default function App() {
     if (err) {
       setError(err);
       haptic('error');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setError('');
@@ -318,9 +320,17 @@ export default function App() {
   useEffect(() => {
     if (!inTg) return;
     const showMain = tab === 'new' && !submittedBid && !loading;
+    const mainLabel =
+      step === 1
+        ? 'PILIH KENDERAAN →'
+        : step === 2
+          ? 'PILIH TARIKH & MASA →'
+          : step === 3
+            ? 'SEMAK RINGKASAN →'
+            : '📤 HANTAR TEMPAHAN';
     syncMainButton({
       visible: showMain,
-      text: step === 4 ? '📤 HANTAR TEMPAHAN' : 'SETERUSNYA →',
+      text: mainLabel,
       color: step === 4 ? '#22c55e' : '#3390ec',
       loading: submitting,
       disabled: checkingDate,
@@ -394,7 +404,7 @@ export default function App() {
         : '🌙 Bermalam';
 
   return (
-    <div className="app">
+    <div className={`app ${inTg ? 'in-tg' : ''}`}>
       {!inTg && (
         <div className="mockbar">
           <div className="mockbar-left">
@@ -590,6 +600,9 @@ export default function App() {
                           haptic('light');
                           setCustomDest(false);
                           setField('dest', d.label);
+                          if (!form.purpose.trim()) {
+                            purposeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                          }
                         }}
                       >
                         {d.icon} {d.label}
@@ -618,7 +631,7 @@ export default function App() {
                 />
               </div>
 
-              <div className="card">
+              <div className="card" ref={purposeCardRef}>
                 <h2 className="stage-title">🎯 Urusan apa ya?</h2>
                 <div className="chips">
                   {PURPOSE_QUICK.map((p) => {
@@ -968,31 +981,33 @@ export default function App() {
             </section>
           )}
 
-          {/* Bar Tindakan Bawah Lekat (dipaparkan di browser; di Telegram disokong juga oleh MainButton) */}
-          <div className="sticky-bar">
-            {step > 1 && (
+          {/* Bar Tindakan Bawah Lekat (hanya untuk Mod Simulasi Browser; Telegram guna MainButton natif) */}
+          {!inTg && (
+            <div className="sticky-bar">
+              {step > 1 && (
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={submitting}
+                  onClick={handleBack}
+                >
+                  ← Kembali
+                </button>
+              )}
               <button
                 type="button"
-                className="btn ghost"
-                disabled={submitting}
-                onClick={handleBack}
+                className={`btn ${step === 4 ? 'btn-submit' : ''}`}
+                disabled={submitting || checkingDate}
+                onClick={handleNext}
               >
-                ← Kembali
+                {submitting
+                  ? 'Menghantar…'
+                  : step === 4
+                    ? '📤 Hantar Tempahan'
+                    : 'Seterusnya →'}
               </button>
-            )}
-            <button
-              type="button"
-              className={`btn ${step === 4 ? 'btn-submit' : ''}`}
-              disabled={submitting || checkingDate}
-              onClick={handleNext}
-            >
-              {submitting
-                ? 'Menghantar…'
-                : step === 4
-                  ? '📤 Hantar Tempahan'
-                  : 'Seterusnya →'}
-            </button>
-          </div>
+            </div>
+          )}
         </>
       )}
 

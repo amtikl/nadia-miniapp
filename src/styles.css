@@ -24,6 +24,9 @@ body {
   padding: calc(env(safe-area-inset-top) + 12px) 14px
            calc(env(safe-area-inset-bottom) + 92px);
 }
+.app.in-tg {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 20px);
+}
 
 /* Bar Simulasi Browser */
 .mockbar {
