@@ -147,7 +147,7 @@ export async function callMockApi<T>(
   }
 
   if (action === 'config') {
-    return { ok: true, ...MOCK_CONFIG } as unknown as T;
+    return { ok: true, ...MOCK_CONFIG, bookedDates: getMockBookedDates() } as unknown as T;
   }
 
   if (action === 'availability') {

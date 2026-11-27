@@ -23,6 +23,7 @@ export interface Booking {
 export interface Config {
   vehicles: string[];
   timeSlots: string[];
+  bookedDates?: Record<string, string[]>;
 }
 
 export interface Hello {
@@ -43,6 +44,8 @@ const MESSAGES: Record<string, string> = {
   expired: 'Sesi sudah tamat tempoh. Tutup dan buka semula Mini App ya.',
   bot_token_missing: 'Bot belum dikonfigurasi. Sila hubungi pentadbir.',
   invalid_input: 'Sila lengkapkan semua medan dengan betul.',
+  past_date: 'Tarikh bertolak tidak boleh sebelum hari ini.',
+  invalid_return: 'Tarikh atau masa pulang mestilah selepas waktu bertolak.',
   vehicle_full: 'Maaf, kenderaan pada tarikh itu dah ditempah orang lain.',
   unknown_action: 'Fungsi ini belum tersedia.',
   server_error: 'Gangguan server. Cuba sebentar lagi ya.',

@@ -173,10 +173,8 @@ export default function App() {
   }
 
   function isDateFull(iso: string): boolean {
-    if (!inTg) {
-      return (mockBookedMap[iso] || []).includes(form.vehicle);
-    }
-    return !!liveFullDates[`${iso}__${form.vehicle}`];
+    const fromCfg = config.bookedDates?.[iso] || (!inTg ? mockBookedMap[iso] : []) || [];
+    return fromCfg.includes(form.vehicle) || !!liveFullDates[`${iso}__${form.vehicle}`];
   }
 
   async function selectDate(iso: string) {
@@ -278,7 +276,10 @@ export default function App() {
       );
       haptic('success');
       setSubmittedBid(res.bid);
-      await refreshBookings(mockProfile);
+      await Promise.all([
+        refreshBookings(mockProfile),
+        callApi<Config>('config', {}, mockProfile).then(setConfig).catch(() => {}),
+      ]);
     } catch (e) {
       haptic('error');
       setError(friendlyError(e));
