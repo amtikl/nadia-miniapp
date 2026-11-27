@@ -585,3 +585,46 @@ body[data-theme='dark'] .banner.warn-box { background: #451a03; color: #fde68a; 
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .footer { text-align: center; color: var(--tg-hint); font-size: 11px; margin-top: 18px; }
+
+/* Skrin Pautan Staf Sekali Sahaja */
+.staff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 10px 0 12px;
+}
+.staff-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  cursor: pointer;
+}
+.staff-item.selected {
+  border-color: var(--tg-button);
+  background: color-mix(in srgb, var(--tg-button) 12%, var(--tg-bg));
+}
+.staff-fn { font-size: 13.5px; font-weight: 700; }
+.staff-role { font-size: 11.5px; color: var(--tg-hint); margin-top: 2px; }
+.staff-chk { color: var(--tg-button); font-weight: 700; font-size: 15px; }
+.full-w { width: 100%; }
+.center-txt { text-align: center; padding: 12px 0; }
+.skip-link {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--tg-hint);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}

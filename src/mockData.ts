@@ -46,6 +46,25 @@ export const MOCK_PROFILES: MockProfile[] = [
       },
     },
   },
+  {
+    key: 'baru',
+    label: 'Staf Baharu (Belum Paut ID)',
+    hello: {
+      version: 'mockup-4stage-v1',
+      user: {
+        id: '900099',
+        username: 'staf_baru',
+        firstName: 'Rizal',
+        displayName: 'Rizal',
+        staff: null,
+      },
+      unclaimedStaff: [
+        { nickname: 'RIZAL', fullname: 'TS. MD RIZAL BIN RAMLI', role: 'Pengarah', unit: '' },
+        { nickname: 'ROHANIZAH', fullname: 'ROHANIZAH BINTI RAHMAT', role: 'Timbalan Pengarah (Akademik)', unit: '' },
+        { nickname: 'AMUTHA', fullname: 'AMUTHA A/P MUNIA NENDI', role: 'Pegawai Peperiksaan', unit: '' },
+      ],
+    },
+  },
 ];
 
 export const MOCK_CONFIG: Config = {
@@ -144,6 +163,13 @@ export async function callMockApi<T>(
   if (action === 'hello') {
     const found = MOCK_PROFILES.find((p) => p.key === profileKey) || MOCK_PROFILES[0];
     return { ok: true, ...found.hello } as unknown as T;
+  }
+
+  if (action === 'claim_profile') {
+    const fn = String(payload.fullname || '').trim();
+    const list = (MOCK_PROFILES.find((p) => p.key === 'baru')?.hello.unclaimedStaff) || [];
+    const hit = list.find((s) => s.fullname === fn) || { nickname: fn, fullname: fn, role: 'Staf', unit: '' };
+    return { ok: true, staff: hit, displayName: hit.nickname || hit.fullname } as unknown as T;
   }
 
   if (action === 'config') {

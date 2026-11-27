@@ -26,6 +26,13 @@ export interface Config {
   bookedDates?: Record<string, string[]>;
 }
 
+export interface StaffOption {
+  nickname: string;
+  fullname: string;
+  role: string;
+  unit: string;
+}
+
 export interface Hello {
   version: string;
   user: {
@@ -33,8 +40,9 @@ export interface Hello {
     username: string;
     firstName: string;
     displayName: string;
-    staff: { nickname: string; fullname: string; role: string; unit: string } | null;
+    staff: StaffOption | null;
   };
+  unclaimedStaff?: StaffOption[];
 }
 
 const MESSAGES: Record<string, string> = {
@@ -47,6 +55,10 @@ const MESSAGES: Record<string, string> = {
   past_date: 'Tarikh bertolak tidak boleh sebelum hari ini.',
   invalid_return: 'Tarikh atau masa pulang mestilah selepas waktu bertolak.',
   vehicle_full: 'Maaf, kenderaan pada tarikh itu dah ditempah orang lain.',
+  already_claimed: 'Nama ini baru sahaja dipautkan oleh akaun lain.',
+  already_linked: 'Akaun Telegram anda sudah pun dipautkan.',
+  staff_not_found: 'Nama staf tidak dijumpai dalam senarai.',
+  server_busy: 'Pelayan sibuk sekejap. Cuba tekan semula ya.',
   unknown_action: 'Fungsi ini belum tersedia.',
   server_error: 'Gangguan server. Cuba sebentar lagi ya.',
 };

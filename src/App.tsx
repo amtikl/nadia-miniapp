@@ -131,6 +131,11 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedBid, setSubmittedBid] = useState('');
 
+  const [selectedStaffName, setSelectedStaffName] = useState('');
+  const [staffQuery, setStaffQuery] = useState('');
+  const [claiming, setClaiming] = useState(false);
+  const [skipClaim, setSkipClaim] = useState(false);
+
   const mockBookedMap = useMemo(() => getMockBookedDates(), []);
 
   const refreshBookings = useCallback(async (profileKey: string) => {
@@ -173,6 +178,54 @@ export default function App() {
 
   const displayName =
     hello?.user.displayName || getTgUser()?.first_name || 'Tuan/Puan';
+
+  const needsClaim =
+    !loading && !!hello && !hello.user.staff && (hello.unclaimedStaff?.length || 0) > 0 && !skipClaim;
+
+  const filteredStaff = useMemo(() => {
+    const list = hello?.unclaimedStaff || [];
+    const q = staffQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (s) =>
+        s.fullname.toLowerCase().includes(q) ||
+        s.nickname.toLowerCase().includes(q) ||
+        s.role.toLowerCase().includes(q),
+    );
+  }, [hello?.unclaimedStaff, staffQuery]);
+
+  const handleClaimProfile = useCallback(async () => {
+    if (!selectedStaffName) {
+      setError('Sila pilih nama anda daripada senarai terlebih dahulu.');
+      haptic('error');
+      return;
+    }
+    setClaiming(true);
+    setError('');
+    try {
+      const res = await callApi<{ staff: Hello['user']['staff']; displayName: string }>(
+        'claim_profile',
+        { fullname: selectedStaffName },
+        mockProfile,
+      );
+      haptic('success');
+      setHello((prev) =>
+        prev
+          ? {
+              ...prev,
+              user: { ...prev.user, staff: res.staff, displayName: res.displayName },
+              unclaimedStaff: [],
+            }
+          : prev,
+      );
+      await refreshBookings(mockProfile);
+    } catch (e) {
+      haptic('error');
+      setError(friendlyError(e));
+    } finally {
+      setClaiming(false);
+    }
+  }, [selectedStaffName, mockProfile, refreshBookings]);
 
   function setField<K extends keyof FormState>(key: K, val: FormState[K]) {
     setForm((f) => ({ ...f, [key]: val }));
@@ -381,6 +434,17 @@ export default function App() {
   // Segerak Telegram Native MainButton & BackButton apabila dalam Telegram sebenar
   useEffect(() => {
     if (!inTg) return;
+    if (needsClaim) {
+      syncMainButton({
+        visible: true,
+        text: '✅ SAHKAN PROFIL SAYA',
+        color: '#22c55e',
+        loading: claiming,
+        disabled: !selectedStaffName,
+      });
+      syncBackButton(false);
+      return;
+    }
     const showMain = tab === 'new' && !submittedBid && !loading;
     const mainLabel =
       step === 1
@@ -409,15 +473,16 @@ export default function App() {
     const wa = getWebApp();
     const mb = wa?.MainButton;
     const bb = wa?.BackButton;
-    if (mb) mb.onClick(handleNext);
+    const onMainClick = needsClaim ? () => void handleClaimProfile() : handleNext;
+    if (mb) mb.onClick(onMainClick);
     if (bb) bb.onClick(handleBack);
     return () => {
       try {
-        mb?.offClick(handleNext);
+        mb?.offClick(onMainClick);
         bb?.offClick(handleBack);
       } catch { /* abaikan */ }
     };
-  }, [inTg, handleNext, handleBack]);
+  }, [inTg, needsClaim, handleClaimProfile, handleNext, handleBack]);
 
   function startNewBooking() {
     setSubmittedBid('');
@@ -585,6 +650,62 @@ export default function App() {
           <div className="spinner" />
           <p>Menyediakan Nadia…</p>
         </div>
+      ) : needsClaim ? (
+        <section className="card claim-card">
+          <h2 className="stage-title">👋 Selamat datang ke Nadia KKPP!</h2>
+          <p className="sub">
+            Sila pilih nama anda <strong>sekali sahaja</strong> untuk pautkan akaun Telegram dengan rekod staf:
+          </p>
+          <input
+            className="input-box"
+            placeholder="🔍 Cari nama atau jawatan…"
+            value={staffQuery}
+            onChange={(e) => setStaffQuery(e.target.value)}
+          />
+          <div className="staff-list">
+            {filteredStaff.length === 0 ? (
+              <p className="hint center-txt">Tiada nama sepadan dengan carian.</p>
+            ) : (
+              filteredStaff.map((s) => {
+                const active = selectedStaffName === s.fullname;
+                return (
+                  <button
+                    key={s.fullname}
+                    type="button"
+                    className={`staff-item ${active ? 'selected' : ''}`}
+                    onClick={() => {
+                      haptic('light');
+                      setSelectedStaffName(s.fullname);
+                    }}
+                  >
+                    <div>
+                      <div className="staff-fn">{s.fullname}</div>
+                      <div className="staff-role">{s.role || s.nickname}</div>
+                    </div>
+                    {active && <span className="staff-chk">✓</span>}
+                  </button>
+                );
+              })
+            )}
+          </div>
+          {!inTg && (
+            <button
+              type="button"
+              className="btn btn-submit full-w"
+              disabled={!selectedStaffName || claiming}
+              onClick={() => void handleClaimProfile()}
+            >
+              {claiming ? 'Menyimpan…' : '✅ Sahkan Profil Saya'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="skip-link"
+            onClick={() => setSkipClaim(true)}
+          >
+            Nama tiada dalam senarai? Teruskan dahulu →
+          </button>
+        </section>
       ) : tab === 'list' ? (
         <section>
           {bookings.length === 0 ? (
