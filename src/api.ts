@@ -128,3 +128,30 @@ export function slotLabel(hhmm: string): string {
   const h12 = h >= 1 && h <= 12 ? h : h > 12 ? h - 12 : 12;
   return `${h12}:${m} ${suffix}`;
 }
+
+export function slotLabelShort(hhmm: string): string {
+  if (!hhmm) return '—';
+  const parts = hhmm.split(':');
+  const h = parseInt(parts[0], 10);
+  const m = parts[1] || '00';
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h < 12 ? 'pg' : h === 12 ? 'tgh' : h < 19 ? 'ptg' : 'mlm';
+  const h12 = h >= 1 && h <= 12 ? h : h > 12 ? h - 12 : 12;
+  return `${h12}:${m} ${suffix}`;
+}
+
+export function addDaysToISO(iso: string, days: number): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+export function diffNights(startISO: string, endISO: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startISO) || !/^\d{4}-\d{2}-\d{2}$/.test(endISO)) return 0;
+  const [y1, m1, d1] = startISO.split('-').map(Number);
+  const [y2, m2, d2] = endISO.split('-').map(Number);
+  const t1 = Date.UTC(y1, m1 - 1, d1);
+  const t2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.max(0, Math.round((t2 - t1) / 86400000));
+}

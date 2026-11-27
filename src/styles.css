@@ -318,7 +318,7 @@ h2 { font-size: 15px; margin: 0; }
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 5px;
+  gap: 4px;
 }
 .cal-wday {
   text-align: center;
@@ -328,12 +328,12 @@ h2 { font-size: 15px; margin: 0; }
   padding-bottom: 4px;
 }
 .cal-day {
-  height: 36px;
-  border-radius: 9px;
+  height: 33px;
+  border-radius: 8px;
   border: 1px solid var(--tg-border);
   background: var(--tg-bg);
   color: var(--tg-text);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -341,6 +341,15 @@ h2 { font-size: 15px; margin: 0; }
   opacity: 0.35;
   cursor: not-allowed;
   border-color: transparent;
+}
+.cal-day.depart-mark {
+  background: color-mix(in srgb, var(--tg-button) 18%, var(--tg-bg));
+  border-color: var(--tg-button);
+  cursor: not-allowed;
+}
+.cal-day.in-range {
+  background: color-mix(in srgb, var(--tg-button) 18%, var(--tg-bg));
+  border-color: color-mix(in srgb, var(--tg-button) 45%, var(--tg-border));
 }
 .cal-day.full {
   background: #fee2e2;
@@ -353,16 +362,79 @@ h2 { font-size: 15px; margin: 0; }
   border-color: var(--tg-button);
 }
 .picked-note {
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
   text-align: center;
 }
 
-.return-modes {
+/* Sub-langkah Jadual (Pergi / Pulang) & Grid Masa Padat */
+.sub-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sub-tab {
+  border: 1px solid var(--tg-border);
+  background: var(--tg-secondary-bg);
+  color: var(--tg-hint);
+  padding: 8px 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sub-tab.active {
+  background: var(--tg-bg);
+  color: var(--tg-button);
+  border-color: var(--tg-button);
+}
+.sub-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--tg-border);
+}
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.time-chip {
+  padding: 8px 4px;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 10px;
+}
+.depart-pill {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-top: 10px;
+  background: var(--tg-bg);
+  border: 1px solid var(--tg-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+.seg-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.seg-btn {
+  padding: 8px 4px;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 10px;
+}
+.oneway-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--tg-hint);
+  text-align: center;
 }
 
 /* Tiket Ringkasan */

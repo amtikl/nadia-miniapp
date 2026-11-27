@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  addDaysToISO,
   callApi,
   dateHumanLong,
+  diffNights,
   formatDateHuman,
   friendlyError,
   MALAY_MONTHS,
   slotLabel,
+  slotLabelShort,
   todayISO,
   WDAYS_SHORT,
   type Booking,
@@ -57,6 +60,9 @@ const PURPOSE_QUICK = [
   { label: 'Program Pelajar', icon: '🎒' },
   { label: 'Urusan Rasmi', icon: '💼' },
 ];
+
+const ALL_RETURN_SLOTS = ['10:00', '12:00', '13:00', '14:30', '16:30', '17:00', '18:00', '20:00', '21:00', '22:00', '23:00'];
+const OVERNIGHT_RETURN_SLOTS = ['10:00', '12:00', '14:30', '17:00', '18:00', '21:00'];
 
 const STATUS_CLASS: Record<string, string> = {
   pending: 'badge warn',
@@ -113,10 +119,14 @@ export default function App() {
   const [customDest, setCustomDest] = useState(false);
   const [customPurpose, setCustomPurpose] = useState(false);
   const [customTime, setCustomTime] = useState(false);
+  const [jadualPhase, setJadualPhase] = useState<'pergi' | 'pulang'>('pergi');
+  const [customReturnTime, setCustomReturnTime] = useState(false);
 
   const now = new Date();
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [retCalYear, setRetCalYear] = useState(now.getFullYear());
+  const [retCalMonth, setRetCalMonth] = useState(now.getMonth() + 1);
   const [liveFullDates, setLiveFullDates] = useState<Record<string, boolean>>({});
   const [checkingDate, setCheckingDate] = useState(false);
 
@@ -207,6 +217,30 @@ export default function App() {
     }
   }
 
+  function stepPergiError(): string | null {
+    if (!form.date) return 'Sila pilih tarikh bertolak pada kalendar.';
+    if (form.date < todayISO()) return 'Tarikh bertolak tidak boleh sebelum hari ini.';
+    if (!form.time) return 'Sila pilih masa bertolak.';
+    return null;
+  }
+
+  function stepPulangError(): string | null {
+    if (form.returnMode === 'same_day') {
+      if (!form.returnTime) return 'Sila pilih jangkaan masa pulang.';
+      if (form.returnTime <= form.time) {
+        return 'Masa pulang mesti selepas masa bertolak bagi perjalanan balik hari sama.';
+      }
+    }
+    if (form.returnMode === 'other_date') {
+      if (!form.returnDate) return 'Sila pilih tarikh pulang.';
+      if (form.returnDate <= form.date) {
+        return 'Bagi perjalanan bermalam, sila pilih tarikh pulang selepas tarikh pergi (atau pilih Balik Hari).';
+      }
+      if (!form.returnTime) return 'Sila pilih jangkaan masa pulang.';
+    }
+    return null;
+  }
+
   function stepError(s: Step): string | null {
     if (s === 1) {
       if (!form.dest.trim()) return 'Sila pilih atau taip destinasi perjalanan.';
@@ -219,20 +253,7 @@ export default function App() {
       if (form.pax < 1) return 'Bilangan penumpang sekurang-kurangnya 1 orang.';
     }
     if (s === 4) {
-      if (!form.date) return 'Sila pilih tarikh bertolak pada kalendar.';
-      if (form.date < todayISO()) return 'Tarikh bertolak tidak boleh sebelum hari ini.';
-      if (!form.time) return 'Sila pilih masa bertolak.';
-      if (form.returnMode === 'same_day') {
-        if (!form.returnTime) return 'Sila pilih jangkaan masa pulang.';
-        if (form.returnTime <= form.time) {
-          return 'Masa pulang mesti selepas masa bertolak bagi perjalanan balik hari sama.';
-        }
-      }
-      if (form.returnMode === 'other_date') {
-        if (!form.returnDate) return 'Sila pilih tarikh pulang.';
-        if (form.returnDate < form.date) return 'Tarikh pulang tidak boleh sebelum tarikh pergi.';
-        if (!form.returnTime) return 'Sila pilih jangkaan masa pulang.';
-      }
+      return stepPergiError() || stepPulangError();
     }
     return null;
   }
@@ -289,7 +310,41 @@ export default function App() {
   }, [form, mockProfile, refreshBookings]);
 
   const handleNext = useCallback(() => {
-    const err = stepError(step);
+    if (step === 4 && jadualPhase === 'pergi') {
+      const errP = stepPergiError();
+      if (errP) {
+        setError(errP);
+        haptic('error');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      setError('');
+      haptic('light');
+      if (form.returnMode === 'same_day' && (!form.returnTime || form.returnTime <= form.time)) {
+        const validSlots = ALL_RETURN_SLOTS.filter((s) => s > form.time);
+        if (validSlots.length > 0) {
+          setField('returnTime', validSlots.includes('17:00') ? '17:00' : validSlots[0]);
+          setCustomReturnTime(false);
+        } else {
+          setField('returnTime', '');
+          setCustomReturnTime(true);
+        }
+      }
+      if (form.returnMode === 'other_date' && (!form.returnDate || form.returnDate <= form.date)) {
+        setField('returnDate', addDaysToISO(form.date, 1));
+      }
+      const refIso = form.returnDate && form.returnDate > form.date ? form.returnDate : form.date;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(refIso)) {
+        const [ry, rm] = refIso.split('-').map(Number);
+        setRetCalYear(ry);
+        setRetCalMonth(rm);
+      }
+      setJadualPhase('pulang');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const err = step === 4 ? stepPulangError() : stepError(step);
     if (err) {
       setError(err);
       haptic('error');
@@ -299,21 +354,33 @@ export default function App() {
     setError('');
     haptic('light');
     if (step < 5) {
+      if (step === 3) setJadualPhase('pergi');
       setStep((step + 1) as Step);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       void submitBooking();
     }
-  }, [step, form, submitBooking]);
+  }, [step, jadualPhase, form, submitBooking]);
 
   const handleBack = useCallback(() => {
     setError('');
     haptic('light');
+    if (step === 4 && jadualPhase === 'pulang') {
+      setJadualPhase('pergi');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (step === 5) {
+      setJadualPhase('pulang');
+      setStep(4);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (step > 1) {
       setStep((step - 1) as Step);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [step]);
+  }, [step, jadualPhase]);
 
   // Segerak Telegram Native MainButton & BackButton apabila dalam Telegram sebenar
   useEffect(() => {
@@ -325,10 +392,12 @@ export default function App() {
         : step === 2
           ? 'PILIH KENDERAAN →'
           : step === 3
-            ? 'PILIH TARIKH & MASA →'
-            : step === 4
-              ? 'SEMAK RINGKASAN →'
-              : '📤 HANTAR TEMPAHAN';
+            ? 'JADUAL PERGI →'
+            : step === 4 && jadualPhase === 'pergi'
+              ? 'JADUAL PULANG →'
+              : step === 4 && jadualPhase === 'pulang'
+                ? 'SEMAK RINGKASAN →'
+                : '📤 HANTAR TEMPAHAN';
     syncMainButton({
       visible: showMain,
       text: mainLabel,
@@ -337,7 +406,7 @@ export default function App() {
       disabled: checkingDate,
     });
     syncBackButton(tab === 'new' && step > 1 && !submittedBid);
-  }, [inTg, tab, step, submittedBid, loading, submitting, checkingDate]);
+  }, [inTg, tab, step, jadualPhase, submittedBid, loading, submitting, checkingDate]);
 
   useEffect(() => {
     if (!inTg) return;
@@ -360,6 +429,8 @@ export default function App() {
     setCustomDest(false);
     setCustomPurpose(false);
     setCustomTime(false);
+    setJadualPhase('pergi');
+    setCustomReturnTime(false);
     setStep(1);
     setError('');
     setTab('new');
@@ -395,6 +466,43 @@ export default function App() {
     }
     return cells;
   }, [calYear, calMonth]);
+
+  const retCalCells = useMemo(() => {
+    const firstDay = new Date(retCalYear, retCalMonth - 1, 1).getDay();
+    const offset = (firstDay + 6) % 7;
+    const lastDay = new Date(retCalYear, retCalMonth, 0).getDate();
+    const cells: Array<{ day: number; iso: string } | null> = [];
+    for (let i = 0; i < offset; i++) cells.push(null);
+    for (let d = 1; d <= lastDay; d++) {
+      const iso = `${retCalYear}-${String(retCalMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      cells.push({ day: d, iso });
+    }
+    return cells;
+  }, [retCalYear, retCalMonth]);
+
+  const availableReturnSlots = useMemo(() => {
+    if (form.returnMode === 'one_way') return [];
+    if (form.returnMode === 'other_date') return OVERNIGHT_RETURN_SLOTS;
+    return ALL_RETURN_SLOTS.filter((s) => !form.time || s > form.time).slice(0, 6);
+  }, [form.returnMode, form.time]);
+
+  function prevRetMonth() {
+    if (retCalMonth === 1) {
+      setRetCalYear((y) => y - 1);
+      setRetCalMonth(12);
+    } else {
+      setRetCalMonth((m) => m - 1);
+    }
+  }
+
+  function nextRetMonth() {
+    if (retCalMonth === 12) {
+      setRetCalYear((y) => y + 1);
+      setRetCalMonth(1);
+    } else {
+      setRetCalMonth((m) => m + 1);
+    }
+  }
 
   const selectedVehMeta = vehicleMeta(form.vehicle);
   const tripBadge =
@@ -762,144 +870,258 @@ export default function App() {
             </section>
           )}
 
-          {/* LANGKAH 4: Kalendar, Masa Bertolak & Jadual Pulang */}
+          {/* LANGKAH 4: Jadual 2 Sub-Langkah (Pergi -> Pulang) */}
           {step === 4 && (
             <section className="stage">
-              <div className="card">
-                <div className="cal-head">
-                  <button type="button" className="cal-nav" onClick={prevMonth}>‹</button>
-                  <strong>{MALAY_MONTHS[calMonth]} {calYear}</strong>
-                  <button type="button" className="cal-nav" onClick={nextMonth}>›</button>
-                </div>
-                <div className="cal-legend">
-                  <span><i className="dot free" /> Kosong</span>
-                  <span><i className="dot full" /> Penuh ({form.vehicle.split(' ')[0]})</span>
-                  <span><i className="dot picked" /> Dipilih</span>
-                </div>
-                <div className="cal-grid">
-                  {WDAYS_SHORT.map((w) => (
-                    <div key={w} className="cal-wday">{w}</div>
-                  ))}
-                  {calCells.map((cell, idx) => {
-                    if (!cell) return <div key={`e-${idx}`} />;
-                    const past = cell.iso < todayISO();
-                    const full = !past && isDateFull(cell.iso);
-                    const picked = form.date === cell.iso;
-                    return (
+              <div className="sub-tabs" role="tablist" aria-label="Sub-langkah Jadual">
+                <button
+                  type="button"
+                  className={`sub-tab ${jadualPhase === 'pergi' ? 'active' : ''}`}
+                  onClick={() => {
+                    setError('');
+                    setJadualPhase('pergi');
+                  }}
+                >
+                  🛫 1. Pergi
+                </button>
+                <button
+                  type="button"
+                  className={`sub-tab ${jadualPhase === 'pulang' ? 'active' : ''}`}
+                  onClick={() => {
+                    const errP = stepPergiError();
+                    if (errP) {
+                      setError(errP);
+                      haptic('error');
+                      return;
+                    }
+                    setError('');
+                    setJadualPhase('pulang');
+                  }}
+                >
+                  🔙 2. Pulang
+                </button>
+              </div>
+
+              {jadualPhase === 'pergi' ? (
+                <div className="card">
+                  <div className="cal-head">
+                    <button type="button" className="cal-nav" onClick={prevMonth}>‹</button>
+                    <strong>{MALAY_MONTHS[calMonth]} {calYear}</strong>
+                    <button type="button" className="cal-nav" onClick={nextMonth}>›</button>
+                  </div>
+                  <div className="cal-legend">
+                    <span><i className="dot free" /> Kosong</span>
+                    <span><i className="dot full" /> Penuh ({form.vehicle.split(' ')[0]})</span>
+                    <span><i className="dot picked" /> Dipilih</span>
+                  </div>
+                  <div className="cal-grid">
+                    {WDAYS_SHORT.map((w) => (
+                      <div key={w} className="cal-wday">{w}</div>
+                    ))}
+                    {calCells.map((cell, idx) => {
+                      if (!cell) return <div key={`e-${idx}`} />;
+                      const past = cell.iso < todayISO();
+                      const full = !past && isDateFull(cell.iso);
+                      const picked = form.date === cell.iso;
+                      return (
+                        <button
+                          key={cell.iso}
+                          type="button"
+                          disabled={past}
+                          className={`cal-day ${past ? 'past' : ''} ${full ? 'full' : ''} ${picked ? 'picked' : ''}`}
+                          onClick={() => void selectDate(cell.iso)}
+                        >
+                          {full ? '✕' : cell.day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {form.date && (
+                    <p className="picked-note">
+                      📅 Pergi: <strong>{dateHumanLong(form.date)}</strong>
+                      {checkingDate ? ' (Menyemak…)' : ''}
+                    </p>
+                  )}
+
+                  <div className="sub-section">
+                    <h2 className="stage-title">🕗 Masa Bertolak</h2>
+                    <div className="time-grid">
+                      {config.timeSlots.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={`chip time-chip ${!customTime && form.time === s ? 'selected' : ''}`}
+                          onClick={() => {
+                            haptic('light');
+                            setCustomTime(false);
+                            setField('time', s);
+                          }}
+                        >
+                          {slotLabelShort(s)}
+                        </button>
+                      ))}
                       <button
-                        key={cell.iso}
                         type="button"
-                        disabled={past}
-                        className={`cal-day ${past ? 'past' : ''} ${full ? 'full' : ''} ${picked ? 'picked' : ''}`}
-                        onClick={() => void selectDate(cell.iso)}
+                        className={`chip time-chip ${customTime ? 'selected' : ''}`}
+                        onClick={() => {
+                          haptic('light');
+                          setCustomTime(true);
+                        }}
                       >
-                        {full ? '✕' : cell.day}
+                        ⌨️ Lain
                       </button>
-                    );
-                  })}
+                    </div>
+                    {customTime && (
+                      <input
+                        type="time"
+                        className="input-box"
+                        value={form.time}
+                        onChange={(e) => setField('time', e.target.value)}
+                      />
+                    )}
+                  </div>
                 </div>
-                {form.date && (
-                  <p className="picked-note">
-                    📅 Tarikh dipilih: <strong>{dateHumanLong(form.date)}</strong>
-                    {checkingDate ? ' (Menyemak…)' : ''}
-                  </p>
-                )}
-              </div>
-
-              <div className="card">
-                <h2 className="stage-title">🕗 Pukul berapa nak bertolak?</h2>
-                <div className="chips">
-                  {config.timeSlots.map((s) => (
+              ) : (
+                <div className="card">
+                  <div className="depart-pill">
+                    <span>
+                      🛫 Pergi: <strong>{dateHumanLong(form.date)}</strong> · {slotLabelShort(form.time)}
+                    </span>
                     <button
-                      key={s}
                       type="button"
-                      className={`chip ${!customTime && form.time === s ? 'selected' : ''}`}
+                      className="edit-link"
                       onClick={() => {
-                        haptic('light');
-                        setCustomTime(false);
-                        setField('time', s);
+                        setError('');
+                        setJadualPhase('pergi');
                       }}
                     >
-                      {slotLabel(s)}
+                      Ubah
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    className={`chip ${customTime ? 'selected' : ''}`}
-                    onClick={() => {
-                      haptic('light');
-                      setCustomTime(true);
-                    }}
-                  >
-                    ⌨️ Masa lain
-                  </button>
+                  </div>
+
+                  <h2 className="stage-title">🔙 Jadual Pulang</h2>
+                  <div className="seg-3">
+                    {[
+                      { id: 'same_day' as ReturnMode, label: '↩️ Balik Hari' },
+                      { id: 'other_date' as ReturnMode, label: '🌙 Bermalam' },
+                      { id: 'one_way' as ReturnMode, label: '➡️ Sehala' },
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className={`chip seg-btn ${form.returnMode === m.id ? 'selected' : ''}`}
+                        onClick={() => {
+                          haptic('light');
+                          setError('');
+                          if (m.id === 'other_date') {
+                            const nextDay = addDaysToISO(form.date, 1);
+                            const target = form.returnDate && form.returnDate > form.date ? form.returnDate : nextDay;
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(target)) {
+                              const [ry, rm] = target.split('-').map(Number);
+                              setRetCalYear(ry);
+                              setRetCalMonth(rm);
+                            }
+                            setForm((f) => ({ ...f, returnMode: m.id, returnDate: target }));
+                          } else {
+                            setForm((f) => ({ ...f, returnMode: m.id }));
+                          }
+                        }}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {form.returnMode === 'one_way' && (
+                    <p className="oneway-note">
+                      Perjalanan sehala — tiada jadual pulang diperlukan.
+                    </p>
+                  )}
+
+                  {form.returnMode === 'other_date' && (
+                    <div className="sub-section">
+                      <div className="cal-head">
+                        <button type="button" className="cal-nav" onClick={prevRetMonth}>‹</button>
+                        <strong>{MALAY_MONTHS[retCalMonth]} {retCalYear}</strong>
+                        <button type="button" className="cal-nav" onClick={nextRetMonth}>›</button>
+                      </div>
+                      <div className="cal-grid">
+                        {WDAYS_SHORT.map((w) => (
+                          <div key={w} className="cal-wday">{w}</div>
+                        ))}
+                        {retCalCells.map((cell, idx) => {
+                          if (!cell) return <div key={`re-${idx}`} />;
+                          const isDepart = cell.iso === form.date;
+                          const past = cell.iso <= form.date;
+                          const picked = form.returnDate === cell.iso;
+                          const inRange =
+                            !!form.returnDate && cell.iso > form.date && cell.iso < form.returnDate;
+                          return (
+                            <button
+                              key={cell.iso}
+                              type="button"
+                              disabled={past}
+                              className={`cal-day ${isDepart ? 'depart-mark' : past ? 'past' : ''} ${inRange ? 'in-range' : ''} ${picked ? 'picked' : ''}`}
+                              onClick={() => {
+                                haptic('light');
+                                setField('returnDate', cell.iso);
+                              }}
+                            >
+                              {isDepart ? '🛫' : cell.day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {form.returnDate && (
+                        <p className="picked-note">
+                          🌙 {diffNights(form.date, form.returnDate)} malam · Pulang:{' '}
+                          <strong>{dateHumanLong(form.returnDate)}</strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {form.returnMode !== 'one_way' && (
+                    <div className="sub-section">
+                      <h2 className="stage-title">🕒 Jangkaan Masa Pulang</h2>
+                      <div className="time-grid">
+                        {availableReturnSlots.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            className={`chip time-chip ${!customReturnTime && form.returnTime === s ? 'selected' : ''}`}
+                            onClick={() => {
+                              haptic('light');
+                              setCustomReturnTime(false);
+                              setField('returnTime', s);
+                            }}
+                          >
+                            {slotLabelShort(s)}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className={`chip time-chip ${customReturnTime || availableReturnSlots.length === 0 ? 'selected' : ''}`}
+                          onClick={() => {
+                            haptic('light');
+                            setCustomReturnTime(true);
+                          }}
+                        >
+                          ⌨️ Lain
+                        </button>
+                      </div>
+                      {(customReturnTime || availableReturnSlots.length === 0) && (
+                        <input
+                          type="time"
+                          className="input-box"
+                          value={form.returnTime}
+                          onChange={(e) => setField('returnTime', e.target.value)}
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
-                {customTime && (
-                  <input
-                    type="time"
-                    className="input-box"
-                    value={form.time}
-                    onChange={(e) => setField('time', e.target.value)}
-                  />
-                )}
-              </div>
-
-              <div className="card">
-                <h2 className="stage-title">
-                  🔙 Bila {displayName} dijangka sampai ke kolej?
-                </h2>
-                <div className="return-modes">
-                  {[
-                    { id: 'same_day' as ReturnMode, label: '↩️ Balik Hari Sama' },
-                    { id: 'other_date' as ReturnMode, label: '📅 Tarikh Lain' },
-                    { id: 'one_way' as ReturnMode, label: '➡️ Sehala Sahaja' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${form.returnMode === m.id ? 'selected' : ''}`}
-                      onClick={() => {
-                        haptic('light');
-                        setForm((f) => ({
-                          ...f,
-                          returnMode: m.id,
-                          returnDate:
-                            m.id === 'other_date' && (!f.returnDate || f.returnDate < f.date)
-                              ? f.date
-                              : f.returnDate,
-                        }));
-                      }}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                {form.returnMode === 'other_date' && (
-                  <label className="field-lbl">
-                    <span>Tarikh pulang</span>
-                    <input
-                      type="date"
-                      className="input-box"
-                      min={form.date || todayISO()}
-                      value={form.returnDate}
-                      onChange={(e) => setField('returnDate', e.target.value)}
-                    />
-                  </label>
-                )}
-
-                {form.returnMode !== 'one_way' && (
-                  <label className="field-lbl">
-                    <span>Jangkaan masa pulang</span>
-                    <input
-                      type="time"
-                      className="input-box"
-                      value={form.returnTime}
-                      onChange={(e) => setField('returnTime', e.target.value)}
-                    />
-                  </label>
-                )}
-              </div>
+              )}
             </section>
           )}
 
@@ -959,7 +1181,14 @@ export default function App() {
                           : `${dateHumanLong(form.returnDate)} · ${slotLabel(form.returnTime)}`}
                     </div>
                   </div>
-                  <button type="button" className="edit-link" onClick={() => setStep(4)}>
+                  <button
+                    type="button"
+                    className="edit-link"
+                    onClick={() => {
+                      setJadualPhase('pergi');
+                      setStep(4);
+                    }}
+                  >
                     Ubah
                   </button>
                 </div>
