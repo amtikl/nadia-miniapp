@@ -652,7 +652,7 @@ export default function App() {
         </div>
       ) : needsClaim ? (
         <section className="card claim-card">
-          <h2 className="stage-title">👋 Selamat datang ke Nadia KKPP!</h2>
+          <h2 className="stage-title">👋 Selamat datang ke Sistem Tempahan Kenderaan, Nadia - Asistant Digital disini</h2>
           <p className="sub">
             Sila pilih nama anda <strong>sekali sahaja</strong> untuk pautkan akaun Telegram dengan rekod staf:
           </p>
