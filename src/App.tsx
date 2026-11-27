@@ -41,7 +41,6 @@ interface FormState {
   returnMode: ReturnMode;
   returnDate: string;
   returnTime: string;
-  note: string;
 }
 
 const DEST_QUICK = [
@@ -95,7 +94,6 @@ function makeInitialForm(cfg: Config): FormState {
     returnMode: 'same_day',
     returnDate: '',
     returnTime: '17:00',
-    note: '',
   };
 }
 
@@ -275,9 +273,7 @@ export default function App() {
             ? form.date
             : form.returnDate;
       const rTime = form.returnMode === 'one_way' ? '' : form.returnTime;
-      const purposeFull = form.note.trim()
-        ? `${form.purpose.trim()} (${form.note.trim()})`
-        : form.purpose.trim();
+      const purposeFull = form.purpose.trim();
 
       const res = await callApi<{ bid: string }>(
         'create_booking',
@@ -1192,19 +1188,6 @@ export default function App() {
                     Ubah
                   </button>
                 </div>
-              </div>
-
-              <div className="card">
-                <label className="field-lbl">
-                  <span>📝 Catatan tambahan <em>(opsional)</em></span>
-                  <textarea
-                    rows={2}
-                    className="input-box"
-                    placeholder="Contoh: Ambil penumpang di Blok B jam 7:45 pagi…"
-                    value={form.note}
-                    onChange={(e) => setField('note', e.target.value)}
-                  />
-                </label>
               </div>
             </section>
           )}
