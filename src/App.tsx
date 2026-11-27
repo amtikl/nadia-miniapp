@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   callApi,
   dateHumanLong,
@@ -25,7 +25,7 @@ import {
   syncMainButton,
 } from './telegram';
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
 type ReturnMode = 'same_day' | 'other_date' | 'one_way';
 
 interface FormState {
@@ -124,7 +124,6 @@ export default function App() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedBid, setSubmittedBid] = useState('');
-  const purposeCardRef = useRef<HTMLDivElement | null>(null);
 
   const mockBookedMap = useMemo(() => getMockBookedDates(), []);
 
@@ -213,13 +212,15 @@ export default function App() {
   function stepError(s: Step): string | null {
     if (s === 1) {
       if (!form.dest.trim()) return 'Sila pilih atau taip destinasi perjalanan.';
-      if (!form.purpose.trim()) return 'Sila pilih atau nyatakan tujuan urusan.';
     }
     if (s === 2) {
+      if (!form.purpose.trim()) return 'Sila pilih atau nyatakan tujuan perjalanan.';
+    }
+    if (s === 3) {
       if (!form.vehicle) return 'Sila pilih jenis kenderaan.';
       if (form.pax < 1) return 'Bilangan penumpang sekurang-kurangnya 1 orang.';
     }
-    if (s === 3) {
+    if (s === 4) {
       if (!form.date) return 'Sila pilih tarikh bertolak pada kalendar.';
       if (form.date < todayISO()) return 'Tarikh bertolak tidak boleh sebelum hari ini.';
       if (!form.time) return 'Sila pilih masa bertolak.';
@@ -239,7 +240,7 @@ export default function App() {
   }
 
   const submitBooking = useCallback(async () => {
-    const err = stepError(3);
+    const err = stepError(1) || stepError(2) || stepError(3) || stepError(4);
     if (err) {
       setError(err);
       haptic('error');
@@ -299,7 +300,7 @@ export default function App() {
     }
     setError('');
     haptic('light');
-    if (step < 4) {
+    if (step < 5) {
       setStep((step + 1) as Step);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -322,16 +323,18 @@ export default function App() {
     const showMain = tab === 'new' && !submittedBid && !loading;
     const mainLabel =
       step === 1
-        ? 'PILIH KENDERAAN →'
+        ? 'TUJUAN PERJALANAN →'
         : step === 2
-          ? 'PILIH TARIKH & MASA →'
+          ? 'PILIH KENDERAAN →'
           : step === 3
-            ? 'SEMAK RINGKASAN →'
-            : '📤 HANTAR TEMPAHAN';
+            ? 'PILIH TARIKH & MASA →'
+            : step === 4
+              ? 'SEMAK RINGKASAN →'
+              : '📤 HANTAR TEMPAHAN';
     syncMainButton({
       visible: showMain,
       text: mainLabel,
-      color: step === 4 ? '#22c55e' : '#3390ec',
+      color: step === 5 ? '#22c55e' : '#3390ec',
       loading: submitting,
       disabled: checkingDate,
     });
@@ -553,13 +556,14 @@ export default function App() {
         </section>
       ) : (
         <>
-          {/* Penunjuk 4 Peringkat */}
+          {/* Penunjuk 5 Peringkat */}
           <div className="stepper" role="tablist" aria-label="Langkah Tempahan">
             {[
-              { n: 1 as Step, label: 'Lokasi' },
-              { n: 2 as Step, label: 'Kenderaan' },
-              { n: 3 as Step, label: 'Jadual' },
-              { n: 4 as Step, label: 'Semak' },
+              { n: 1 as Step, label: 'Destinasi' },
+              { n: 2 as Step, label: 'Tujuan' },
+              { n: 3 as Step, label: 'Kenderaan' },
+              { n: 4 as Step, label: 'Jadual' },
+              { n: 5 as Step, label: 'Semak' },
             ].map((item) => {
               const active = step === item.n;
               const done = step > item.n;
@@ -582,11 +586,11 @@ export default function App() {
             })}
           </div>
 
-          {/* LANGKAH 1: Destinasi & Tujuan */}
+          {/* LANGKAH 1: Destinasi */}
           {step === 1 && (
             <section className="stage">
               <div className="card">
-                <h2 className="stage-title">📍 Nak pergi ke mana ya?</h2>
+                <h2 className="stage-title">📍 Destinasi</h2>
                 <p className="sub">Ketik destinasi pantas atau taip sendiri</p>
                 <div className="chips">
                   {DEST_QUICK.map((d) => {
@@ -600,9 +604,6 @@ export default function App() {
                           haptic('light');
                           setCustomDest(false);
                           setField('dest', d.label);
-                          if (!form.purpose.trim()) {
-                            purposeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                          }
                         }}
                       >
                         {d.icon} {d.label}
@@ -630,9 +631,15 @@ export default function App() {
                   onChange={(e) => setField('dest', e.target.value)}
                 />
               </div>
+            </section>
+          )}
 
-              <div className="card" ref={purposeCardRef}>
-                <h2 className="stage-title">🎯 Urusan apa ya?</h2>
+          {/* LANGKAH 2: Tujuan Perjalanan */}
+          {step === 2 && (
+            <section className="stage">
+              <div className="card">
+                <h2 className="stage-title">🎯 Tujuan Perjalanan</h2>
+                <p className="sub">Ketik tujuan pantas atau taip sendiri</p>
                 <div className="chips">
                   {PURPOSE_QUICK.map((p) => {
                     const selected = !customPurpose && form.purpose === p.label;
@@ -675,8 +682,8 @@ export default function App() {
             </section>
           )}
 
-          {/* LANGKAH 2: Kenderaan & Bilangan Penumpang */}
-          {step === 2 && (
+          {/* LANGKAH 3: Kenderaan & Bilangan Penumpang */}
+          {step === 3 && (
             <section className="stage">
               <div className="card">
                 <h2 className="stage-title">🚗 Pilih Kenderaan Rasmi</h2>
@@ -772,8 +779,8 @@ export default function App() {
             </section>
           )}
 
-          {/* LANGKAH 3: Kalendar, Masa Bertolak & Jadual Pulang */}
-          {step === 3 && (
+          {/* LANGKAH 4: Kalendar, Masa Bertolak & Jadual Pulang */}
+          {step === 4 && (
             <section className="stage">
               <div className="card">
                 <div className="cal-head">
@@ -913,8 +920,8 @@ export default function App() {
             </section>
           )}
 
-          {/* LANGKAH 4: Tiket Ringkasan Ala Durger King */}
-          {step === 4 && (
+          {/* LANGKAH 5: Tiket Ringkasan Ala Durger King */}
+          {step === 5 && (
             <section className="stage">
               <div className="card ticket-card">
                 <div className="row between ticket-head">
@@ -924,11 +931,20 @@ export default function App() {
 
                 <div className="ticket-row">
                   <div>
-                    <div className="t-lbl">Destinasi & Tujuan</div>
+                    <div className="t-lbl">Destinasi</div>
                     <div className="t-val">📍 {form.dest}</div>
-                    <div className="t-sub">🎯 {form.purpose}</div>
                   </div>
                   <button type="button" className="edit-link" onClick={() => setStep(1)}>
+                    Ubah
+                  </button>
+                </div>
+
+                <div className="ticket-row">
+                  <div>
+                    <div className="t-lbl">Tujuan Perjalanan</div>
+                    <div className="t-val">🎯 {form.purpose}</div>
+                  </div>
+                  <button type="button" className="edit-link" onClick={() => setStep(2)}>
                     Ubah
                   </button>
                 </div>
@@ -940,7 +956,7 @@ export default function App() {
                       {selectedVehMeta.icon} {form.vehicle} · {form.pax} orang
                     </div>
                   </div>
-                  <button type="button" className="edit-link" onClick={() => setStep(2)}>
+                  <button type="button" className="edit-link" onClick={() => setStep(3)}>
                     Ubah
                   </button>
                 </div>
@@ -960,7 +976,7 @@ export default function App() {
                           : `${dateHumanLong(form.returnDate)} · ${slotLabel(form.returnTime)}`}
                     </div>
                   </div>
-                  <button type="button" className="edit-link" onClick={() => setStep(3)}>
+                  <button type="button" className="edit-link" onClick={() => setStep(4)}>
                     Ubah
                   </button>
                 </div>
@@ -996,13 +1012,13 @@ export default function App() {
               )}
               <button
                 type="button"
-                className={`btn ${step === 4 ? 'btn-submit' : ''}`}
+                className={`btn ${step === 5 ? 'btn-submit' : ''}`}
                 disabled={submitting || checkingDate}
                 onClick={handleNext}
               >
                 {submitting
                   ? 'Menghantar…'
-                  : step === 4
+                  : step === 5
                     ? '📤 Hantar Tempahan'
                     : 'Seterusnya →'}
               </button>
